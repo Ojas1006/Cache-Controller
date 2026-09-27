@@ -8,7 +8,8 @@ module cache_controller_top(
     input [31:0] cpu_address,
     input [31:0] cpu_write_data,
 
-    output cpu_ready
+    output cpu_ready,
+    output [31:0] cpu_read_data
 );
 
 
@@ -209,4 +210,8 @@ assign selected_lru_index = lru_index ? l1_l2_update_index : l2_index;  //to cho
 
 assign address_to_mem = mem_write_enable ? {victim_tag_l2, l2_index , 4'b0000} : cpu_address;  //address to memory on write is the address of the victim line in l2, on read is the cpu address
 
+assign cpu_read_data = (l1_offset[3:2] == 2'b00) ? read_line_l1[31:0]: 
+                       (l1_offset[3:2] == 2'b01) ? read_line_l1[63:32]: 
+                       (l1_offset[3:2] == 2'b10) ? read_line_l1[95:64]: 
+                       read_line_l1[127:96];
 endmodule
