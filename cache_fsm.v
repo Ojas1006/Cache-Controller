@@ -6,6 +6,7 @@ module cache_fsm(
     input dirty_l1,
     input hit_l2,
     input dirty_l2,
+    input wb_evict,  //L1 write-back would overwrite a different dirty line in L2
     input mem_ready,
 
     output reg cpu_ready,
@@ -15,7 +16,8 @@ module cache_fsm(
     output reg mem_read,
     output reg mem_write,
     output reg l2_update_lru,
-    output reg lru_index  //to choose either l2_index or l1_l2_update_index when l1 evicts block to l2
+    output reg lru_index,  //to choose either l2_index or l1_l2_update_index when l1 evicts block to l2
+    output reg wb_mem_write  //memory write of the L2 line displaced by an L1 write-back
 );
 
 localparam [3:0] IDLE = 4'd0;
@@ -29,6 +31,7 @@ localparam [3:0] MEMORY_READ = 4'd7;
 localparam [3:0] WRITE_L1_TO_L2 = 4'd8;
 localparam [3:0] WRITE_L2_TO_MEM = 4'd9;
 localparam [3:0] COMPLETE = 4'd10;
+localparam [3:0] WRITE_WB_VICTIM_TO_MEM = 4'd11;
 
 
 reg [3:0] state, next_state;
@@ -54,7 +57,9 @@ always @(*) begin
         end
 
         CHECK_DIRTY_L1: begin  
-            if(dirty_l1) begin
+            if(dirty_l1 && wb_evict) begin
+                next_state = WRITE_WB_VICTIM_TO_MEM; //save the dirty L2 line before overwriting it
+            end else if(dirty_l1) begin
                 next_state = WRITE_L1_TO_L2;
             end else begin
                 next_state = CHECK_L2;
@@ -87,6 +92,14 @@ always @(*) begin
 
         WRITE_L1_TO_L2: begin
             next_state = CHECK_L2; //after writing to L2, we need to check if the line is in L2;
+        end
+
+        WRITE_WB_VICTIM_TO_MEM: begin
+            if (mem_ready) begin
+                next_state = WRITE_L1_TO_L2;
+            end else begin
+                next_state = WRITE_WB_VICTIM_TO_MEM; //stay in this state until main memory is ready
+            end
         end
 
         WRITE_L2_TO_MEM: begin
@@ -134,6 +147,7 @@ always @(*) begin
     mem_write = 1'b0;
     l2_update_lru = 1'b0;
     lru_index = 1'b0; // to choose either l2_index or l1_l2_update_index when l1 evicts block to l2
+    wb_mem_write = 1'b0;
     case(state)
         IDLE: begin
             cpu_ready = 1'b1; // Indicate that the CPU can issue a new request
@@ -144,6 +158,13 @@ always @(*) begin
         end
 
         CHECK_DIRTY_L1: begin
+            lru_index = 1'b1; // wb_evict must see the LRU way of the L1 victim's set
+        end
+
+        WRITE_WB_VICTIM_TO_MEM: begin
+            mem_write = 1'b1;
+            wb_mem_write = 1'b1;
+            lru_index = 1'b1; // keep the same way selected
         end
 
         REFILL_L1: begin

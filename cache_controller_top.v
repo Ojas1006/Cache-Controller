@@ -55,6 +55,10 @@ wire [127:0] l2_update_data;
 wire [20:0] l2_update_tag;
 wire l2_update_valid;
 wire l2_update_dirty;
+wire wb_evict_l2;
+wire [20:0] wb_victim_tag_l2;
+wire [127:0] wb_victim_data_l2;
+wire wb_mem_write;  //memory write is for the line displaced by an L1 write-back
 
 //main memory signals
 wire [127:0] read_data_from_mem;
@@ -145,6 +149,13 @@ l2_cache l2_cache_inst (
     .update_tag(l2_update_tag),  //from cache controller
     .update_valid(l2_update_valid),  //from cache controller
     .update_dirty(l2_update_dirty),  //from cache controller
+    .wb_index(l1_l2_update_index),
+    .wb_tag(l1victim_tag_l2),
+    .wb_lru_way(l2_lru_way),
+    .wb_way(l2_update_way),
+    .wb_evict(wb_evict_l2),
+    .wb_victim_tag(wb_victim_tag_l2),
+    .wb_victim_data(wb_victim_data_l2),
     .hit(hit_l2),
     .hit_way(hit_way_l2),
     .victim_valid(victim_valid_l2),
@@ -185,6 +196,7 @@ cache_fsm cache_fsm_inst(
     .dirty_l1(victim_dirty_l1),
     .hit_l2(hit_l2),
     .dirty_l2(victim_dirty_l2),
+    .wb_evict(wb_evict_l2),
     .mem_ready(mem_ready),
     .cpu_ready(cpu_ready),
     .l1_write_enable(l1_line_write_enable),
@@ -193,22 +205,25 @@ cache_fsm cache_fsm_inst(
     .mem_write(mem_write_enable),
     .l2_update_lru(l2_update_lru),
     .l2_update_enable(l2_line_update_enable),
-    .lru_index(lru_index)  //to choose either l2_index or l1_l2_update_index when l1 evicts block to l2
+    .lru_index(lru_index),  //to choose either l2_index or l1_l2_update_index when l1 evicts block to l2
+    .wb_mem_write(wb_mem_write)
 );
 
 assign line_data_in = hit_l2 ? read_line_l2 : read_data_from_mem;  //data to write to l1 on refill
 assign l2_line_data_in = read_data_from_mem;  //data to write to l2 on refill
-assign write_data_to_mem = victim_data_l2;  //data to write to memory on l2 eviction
+assign write_data_to_mem = wb_mem_write ? wb_victim_data_l2 : victim_data_l2;  //data to write to memory on l2 eviction
 
 assign l2_update_index = l1_l2_update_index;
-assign l2_update_way   = l2_lru_way;
 assign l2_update_data  = victim_data_l1;
 assign l2_update_tag = l1victim_tag_l2;
 assign l2_update_valid = victim_valid_l1;
 assign l2_update_dirty = 1'b1;
 assign selected_lru_index = lru_index ? l1_l2_update_index : l2_index;  //to choose either l2_index or l1_l2_update_index when l1 evicts block to l2
 
-assign address_to_mem = mem_write_enable ? {victim_tag_l2, l2_index , 4'b0000} : cpu_address;  //address to memory on write is the address of the victim line in l2, on read is the cpu address
+//address to memory on write is the address of the evicted l2 line, on read is the cpu address
+assign address_to_mem = wb_mem_write     ? {wb_victim_tag_l2, l1_l2_update_index, 4'b0000} :
+                        mem_write_enable ? {victim_tag_l2, l2_index, 4'b0000} :
+                        cpu_address;
 
 assign cpu_read_data = (l1_offset[3:2] == 2'b00) ? read_line_l1[31:0]: 
                        (l1_offset[3:2] == 2'b01) ? read_line_l1[63:32]: 

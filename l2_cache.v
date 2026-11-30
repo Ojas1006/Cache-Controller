@@ -24,6 +24,15 @@ module l2_cache(
     input update_dirty, //dirty bit of the line to be updated
     input update_valid, //valid bit of the line to be updated
 
+    //L1 write-back: lookup and victim selection in the set of the evicted L1 line
+    input [6:0] wb_index,
+    input [20:0] wb_tag,
+    input wb_lru_way,   //LRU way of set wb_index
+    output wb_way,      //way the L1 line must be written to
+    output wb_evict,    //1 if a different dirty line in wb_way must go to memory first
+    output [20:0] wb_victim_tag,
+    output [127:0] wb_victim_data,
+
     output hit,
     output hit_way,
     output victim_valid,
@@ -49,6 +58,23 @@ assign hit_way = hit_way1;  //identifying which way was accessed (to update the 
 
 //read logic
 assign read_line = hit_way0 ? cache_data[0][lookup_index] : (hit_way1 ? cache_data[1][lookup_index] : 128'd0);
+
+//L1 write-back logic
+wire wb_hit_way0, wb_hit_way1, wb_hit;
+assign wb_hit_way0 = (cache_valid[0][wb_index] && (cache_tag[0][wb_index] == wb_tag));
+assign wb_hit_way1 = (cache_valid[1][wb_index] && (cache_tag[1][wb_index] == wb_tag));
+assign wb_hit = wb_hit_way0 || wb_hit_way1;
+
+//matching way first, then an invalid way, then the LRU way
+assign wb_way = wb_hit                   ? wb_hit_way1 :
+                !cache_valid[0][wb_index] ? 1'b0 :
+                !cache_valid[1][wb_index] ? 1'b1 :
+                wb_lru_way;
+
+//on a match the line is updated in place, so nothing is evicted
+assign wb_evict = !wb_hit && cache_valid[wb_way][wb_index] && cache_dirty[wb_way][wb_index];
+assign wb_victim_tag = cache_tag[wb_way][wb_index];
+assign wb_victim_data = cache_data[wb_way][wb_index];
 
 integer i, j;
 always @(posedge clk or posedge reset) begin
@@ -86,4 +112,3 @@ assign victim_tag = write_way ? cache_tag[1][write_index] : cache_tag[0][write_i
 assign victim_data = write_way ? cache_data[1][write_index] : cache_data[0][write_index];
 
 endmodule
-
