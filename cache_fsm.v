@@ -182,6 +182,7 @@ always @(*) begin
 
         WRITE_L1_TO_L2: begin
             l2_update_enable = 1'b1; // Assert write to L2 signal
+            l2_update_lru = 1'b1; // Update LRU with the way written by the L1 write-back
             lru_index = 1'b1; // Use l1_l2_update_index for L2 update
         end
 

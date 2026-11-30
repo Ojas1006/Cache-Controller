@@ -184,7 +184,9 @@ lru lru_inst(
     .reset(reset),
     .update_lru(l2_update_lru),  //from cache controller
     .index(selected_lru_index),  //from address decoder
-    .accessed_way(l2_line_write_enable ? l2_lru_way : hit_way_l2),  //filled way on refill, hit way otherwise
+    .accessed_way(l2_line_write_enable  ? l2_lru_way    :   //refill: way being filled
+                  l2_line_update_enable ? l2_update_way :   //L1 write-back: way being written
+                  hit_way_l2),                              //otherwise: hit way
     .lru_way(l2_lru_way)  
 );
 
