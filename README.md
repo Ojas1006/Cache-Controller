@@ -163,8 +163,8 @@ A simulator with UVM support is required. `cc_coverage.sv` is not part of `cc_pk
 
 ## Roadmap
 
-1. Fix the L1-to-L2 write-back: update a matching way if present; otherwise pick a victim and write it back if dirty.
-2. Update LRU with the way actually filled or written.
+1. Fix the L1-to-L2 write-back: update a matching way if present; otherwise pick a victim and write it back if dirty. (Fixed)
+2. Update LRU with the way actually filled or written. (Fixed)
 3. Initialize memory, and replace the predictor with a reference model of CPU-visible data using the same initial contents.
 4. Fix the two testbenches that do not compile, and add directed tests for the known issues.
 5. Constrain UVM addresses to a small colliding set, vary word offsets and run many more requests.
