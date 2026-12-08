@@ -167,7 +167,7 @@ A simulator with UVM support is required. `cc_coverage.sv` is not part of `cc_pk
 2. Update LRU with the way actually filled or written. (Fixed)
 3. Initialize memory, and replace the predictor with a reference model of CPU-visible data using the same initial contents.
 4. Fix the two testbenches that do not compile, and add directed tests for the known issues.
-5. Constrain UVM addresses to a small colliding set, vary word offsets and run many more requests.
+5. Constrain UVM addresses to a small colliding set, vary word offsets and run many more requests. (Fixed)
 6. Run the UVM regression with no mismatches, then record a coverage report.
 7. Make the memory `ready` handshake safe for multi-cycle latency, then add configurable latency.
 
