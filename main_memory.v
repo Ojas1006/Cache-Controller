@@ -18,6 +18,21 @@ reg [data_width-1:0] memory [0:1023]; // 1024 lines of data_width bits (data_wid
 wire [9:0] mem_index;  // 10 bits for 1024 lines, since block size is 16 bytes last 4 bits are byte offset, since 1024 indexes the next 10 bits are index, the rest are tag
 assign mem_index = address[13:4];
 
+// Known initial contents (roadmap item 3). Without this every line reads as X
+// until it is written, and the UVM scoreboard flags each such read.
+// Word w of line i holds 32'hC0DE_0000 | (i << 2) | w, so every word in memory
+// is different and a read from the wrong line or word is caught.
+// cc_predictor.sv uses the same formula (init_word). Memory keeps its contents
+// across reset, like real DRAM; only the caches and LRU are cleared.
+integer k;
+initial begin
+    for (k = 0; k < 1024; k = k + 1)
+        memory[k] = {32'hC0DE_0000 | (k << 2) | 3,
+                     32'hC0DE_0000 | (k << 2) | 2,
+                     32'hC0DE_0000 | (k << 2) | 1,
+                     32'hC0DE_0000 | (k << 2) | 0};
+end
+
 always @(posedge clk or posedge reset) begin
     if (reset) begin
         ready <= 1'b0;
